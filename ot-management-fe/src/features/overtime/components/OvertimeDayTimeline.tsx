@@ -103,6 +103,7 @@ export function OvertimeDayTimeline({
                   isMine={isMine}
                   domainStart={domainStart}
                   domainSpan={span}
+                  lunchBreak={rules?.lunchBreak}
                   locked={locked}
                   onSelect={onSelect}
                   onResize={onResize}

@@ -28,7 +28,7 @@ export function OvertimeForm({ control, rules }: OvertimeFormProps) {
         <AppFormTimeField control={control} name="startTime" label="Start time" />
         <AppFormTimeField control={control} name="endTime" label="End time" />
       </AppFieldGroup>
-      <OvertimeTimeRangeSlider control={control} window={allowed} disabled={locked} />
+      <OvertimeTimeRangeSlider control={control} window={allowed} lunchBreak={rules?.lunchBreak} disabled={locked} />
 
       {locked && rules ? (
         <p className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
@@ -46,6 +46,9 @@ export function OvertimeForm({ control, rules }: OvertimeFormProps) {
           )}
           <p>
             Overtime on this day can be registered between {allowed.start} and {allowed.end}.
+            {rules?.lunchBreak && dayType && dayType !== 'weekday' && (
+              <> The {rules.lunchBreak.start}–{rules.lunchBreak.end} lunch break is not counted.</>
+            )}
           </p>
         </div>
       )}

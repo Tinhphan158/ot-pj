@@ -22,8 +22,8 @@ export class OvertimeController {
   constructor(private readonly overtimeService: OvertimeService) {}
 
   @Get('range')
-  findByRange(@Query() query: QueryOvertimeRangeDto): Promise<OvertimeResponseDto[]> {
-    return this.overtimeService.findByRange(query);
+  findByRange(@CurrentUser() user: JwtPayload, @Query() query: QueryOvertimeRangeDto): Promise<OvertimeResponseDto[]> {
+    return this.overtimeService.findByRange(user, query);
   }
 
   @Get('rules')

@@ -6,6 +6,7 @@ import { formatHours } from '@/shared/utils/format';
 import type { OvertimeWindow } from '@/shared/api';
 import type { OvertimeFormValues } from '@/features/overtime/schemas/overtime.schema';
 import { timeToMinutes } from '@/features/overtime/utils/period';
+import { overtimeMinutes } from '@/features/overtime/utils/rules';
 
 /** Same 5-minute grain as dragging a bar in the Day/Week views. */
 const STEP_MINUTES = 5;
@@ -20,6 +21,8 @@ interface OvertimeTimeRangeSliderProps {
   control: Control<OvertimeFormValues>;
   /** The day's allowed window — the slider never offers a time outside it. */
   window: OvertimeWindow;
+  /** Left out of the hours shown next to the range. */
+  lunchBreak?: OvertimeWindow;
   disabled?: boolean;
 }
 
@@ -27,7 +30,7 @@ interface OvertimeTimeRangeSliderProps {
  * Drag the two handles instead of typing: writes straight into the start/end
  * time fields, so the inputs and the slider always show the same range.
  */
-export function OvertimeTimeRangeSlider({ control, window, disabled }: OvertimeTimeRangeSliderProps) {
+export function OvertimeTimeRangeSlider({ control, window, lunchBreak, disabled }: OvertimeTimeRangeSliderProps) {
   const { field: start } = useController({ control, name: 'startTime' });
   const { field: end } = useController({ control, name: 'endTime' });
 
@@ -50,7 +53,7 @@ export function OvertimeTimeRangeSlider({ control, window, disabled }: OvertimeT
       <div className="flex items-center justify-between text-xs">
         <span className="text-muted-foreground">Drag to adjust</span>
         <span className="font-medium tabular-nums">
-          {minutesToTime(value[0])} – {minutesToTime(value[1])} · {formatHours((value[1] - value[0]) / 60)}
+          {minutesToTime(value[0])} – {minutesToTime(value[1])} · {formatHours(overtimeMinutes(value[0], value[1], lunchBreak) / 60)}
         </span>
       </div>
       <Slider

@@ -7,10 +7,10 @@ import { Loader2, Trash2 } from 'lucide-react';
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/shared/components/ui/sheet';
 import { Form } from '@/shared/components/ui/form';
 import { Button } from '@/shared/components/ui/button';
-import type { Overtime } from '@/shared/api';
+import type { Overtime, OvertimeRules } from '@/shared/api';
 import { OVERTIME_EMPTY, createOvertimeSchema, type OvertimeFormValues } from '@/features/overtime/schemas/overtime.schema';
 import { useOvertimeRulesQuery } from '@/features/overtime/hooks/queries/useOvertimeRulesQuery';
-import { isDateLocked, windowFor } from '@/features/overtime/utils/rules';
+import { defaultTimesFor, isDateLocked, windowFor } from '@/features/overtime/utils/rules';
 import { OvertimeForm } from '../form/OvertimeForm';
 import { OvertimeUsagePanel } from '../form/OvertimeUsagePanel';
 
@@ -25,8 +25,15 @@ interface OvertimeDrawerProps {
   isDeleting?: boolean;
 }
 
-function toFormValues(overtime: Overtime | null, defaultDate?: string): OvertimeFormValues {
-  if (!overtime) return { ...OVERTIME_EMPTY, date: defaultDate ?? '' };
+function toFormValues(
+  overtime: Overtime | null,
+  defaultDate: string | undefined,
+  rules: OvertimeRules | undefined,
+): OvertimeFormValues {
+  if (!overtime) {
+    const date = defaultDate ?? '';
+    return { date, ...defaultTimesFor(date, rules) };
+  }
   return {
     date: overtime.date,
     startTime: overtime.startTime,
@@ -51,7 +58,10 @@ export function OvertimeDrawer({
   useEffect(() => {
     rulesRef.current = rules;
   }, [rules]);
-  const schema = useMemo(() => createOvertimeSchema((date) => windowFor(date, rulesRef.current)), []);
+  const schema = useMemo(
+    () => createOvertimeSchema((date) => windowFor(date, rulesRef.current), () => rulesRef.current?.lunchBreak),
+    [],
+  );
 
   const form = useForm<OvertimeFormValues>({
     resolver: zodResolver(schema),
@@ -59,11 +69,39 @@ export function OvertimeDrawer({
     mode: 'onChange',
   });
 
+  // The default range last filled in, to tell it apart from one the user chose.
+  const suggestedRef = useRef(defaultTimesFor('', undefined));
+
   useEffect(() => {
-    if (open) form.reset(toFormValues(editing, defaultDate));
+    if (!open) return;
+    const values = toFormValues(editing, defaultDate, rulesRef.current);
+    form.reset(values);
+    suggestedRef.current = defaultTimesFor(values.date, rulesRef.current);
   }, [open, editing, defaultDate, form]);
 
   const date = useWatch({ control: form.control, name: 'date' });
+
+  // A new registration follows the chosen day's default hours. Hours the user
+  // picked are kept, unless the new day does not allow them at all.
+  useEffect(() => {
+    if (!open || editing) return;
+    // Read from the form: right after a reset the watched value is one render behind.
+    const { date: chosen, startTime, endTime } = form.getValues();
+    const previous = suggestedRef.current;
+    const next = defaultTimesFor(chosen, rules);
+    suggestedRef.current = next;
+
+    const untouched = startTime === previous.startTime && endTime === previous.endTime;
+    const allowed = windowFor(chosen, rules);
+    // "HH:mm" strings sort chronologically.
+    const outside = Boolean(chosen && rules) && (startTime < allowed.start || endTime > allowed.end);
+    if (!untouched && !outside) return;
+    if (startTime === next.startTime && endTime === next.endTime) return;
+
+    form.setValue('startTime', next.startTime);
+    form.setValue('endTime', next.endTime);
+    form.clearErrors(['startTime', 'endTime']);
+  }, [open, editing, date, rules, form]);
 
   // A closed month cannot be left (the stored date) or entered (the chosen one).
   const locked = (editing ? isDateLocked(editing.date, rules) : false) || isDateLocked(date, rules);

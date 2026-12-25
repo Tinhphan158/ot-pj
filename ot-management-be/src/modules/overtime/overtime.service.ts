@@ -1,11 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import {
   ENV,
+  OVERTIME_LUNCH_BREAK,
   OVERTIME_MONTHLY_LIMIT_HOURS,
   OVERTIME_MULTIPLIERS,
   OVERTIME_WINDOWS,
   OVERTIME_YEARLY_LIMIT_HOURS,
   VN_HOLIDAYS,
+  canSeeOvertime,
   computeOvertimeHours,
   isOtMonthLocked,
   otMonthLockDate,
@@ -44,18 +46,19 @@ export class OvertimeService {
     return this.env.getNumber(ENV.OVERTIME_LOCK_GRACE_DAYS);
   }
 
-  /** All overtime registered within [from, to) across the whole company. */
-  async findByRange(query: QueryOvertimeRangeDto): Promise<OvertimeResponseDto[]> {
+  /** All overtime registered within [from, to) across the whole company, as far as the viewer may see it. */
+  async findByRange(viewer: JwtPayload, query: QueryOvertimeRangeDto): Promise<OvertimeResponseDto[]> {
     const items = await this.overtimeRepository.findMany({
       date: { gte: new Date(query.from), lt: new Date(query.to) },
     });
-    return OvertimeMapper.toResponseList(items);
+    return OvertimeMapper.toResponseList(items.filter((item) => canSeeOvertime(viewer, item)));
   }
 
   getRules(): OvertimeRulesResponseDto {
     return {
       limits: { monthlyHours: OVERTIME_MONTHLY_LIMIT_HOURS, yearlyHours: OVERTIME_YEARLY_LIMIT_HOURS },
       windows: OVERTIME_WINDOWS,
+      lunchBreak: OVERTIME_LUNCH_BREAK,
       multipliers: OVERTIME_MULTIPLIERS,
       holidays: Object.entries(VN_HOLIDAYS)
         .map(([date, name]) => ({ date, name }))
@@ -223,7 +226,11 @@ export class OvertimeService {
     });
 
     const overtime = OvertimeMapper.toResponse(entity);
-    this.gateway.emit('updated', { overtime, actor: { id: actor.id, name: overtime.user?.name ?? actor.name } });
+    this.gateway.emit(
+      'updated',
+      { overtime, actor: { id: actor.id, name: overtime.user?.name ?? actor.name } },
+      OvertimeMapper.toResponse(current),
+    );
     return overtime;
   }
 

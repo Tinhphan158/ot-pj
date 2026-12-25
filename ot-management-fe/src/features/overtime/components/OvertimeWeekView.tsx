@@ -156,6 +156,7 @@ export function OvertimeWeekView({
                             isMine={isMine}
                             domainStart={domain.start}
                             domainSpan={domain.span}
+                            lunchBreak={rules?.lunchBreak}
                             locked={locked}
                             size="sm"
                             onSelect={onSelect}

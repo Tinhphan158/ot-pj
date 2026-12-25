@@ -3,8 +3,9 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { cn } from '@/shared/utils/cn';
 import { formatHours } from '@/shared/utils/format';
-import type { Overtime } from '@/shared/api';
+import type { Overtime, OvertimeWindow } from '@/shared/api';
 import { timeToMinutes } from '@/features/overtime/utils/period';
+import { overtimeMinutes } from '@/features/overtime/utils/rules';
 
 /**
  * Drag granularity. Kept small on purpose: the axis spans a five-hour evening
@@ -27,6 +28,8 @@ export interface OvertimeBarProps {
    * day's allowed window, so it also bounds a drag.
    */
   domainSpan: number;
+  /** Left out of the hours shown while dragging, as the server does on save. */
+  lunchBreak?: OvertimeWindow;
   /** The entry's OT month is closed: no dragging, whoever owns it. */
   locked?: boolean;
   size?: 'sm' | 'md';
@@ -97,6 +100,7 @@ export function OvertimeBar({
   isMine,
   domainStart,
   domainSpan,
+  lunchBreak,
   locked = false,
   size = 'md',
   onSelect,
@@ -134,7 +138,7 @@ export function OvertimeBar({
 
   const startLabel = minutesToTime(startMinutes);
   const endLabel = minutesToTime(endMinutes);
-  const hours = draft ? (endMinutes - startMinutes) / 60 : overtime.hours;
+  const hours = draft ? overtimeMinutes(startMinutes, endMinutes, lunchBreak) / 60 : overtime.hours;
 
   const beginDrag = (event: ReactPointerEvent<HTMLSpanElement>, edge: 'start' | 'end') => {
     const track = barRef.current?.parentElement;

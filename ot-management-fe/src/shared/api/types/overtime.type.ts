@@ -30,6 +30,8 @@ export interface OvertimeWindow {
 export interface OvertimeRules {
   limits: { monthlyHours: number; yearlyHours: number };
   windows: { weekday: OvertimeWindow; dayOff: OvertimeWindow };
+  /** Unpaid break: time inside it is left out of an entry's hours. */
+  lunchBreak: OvertimeWindow;
   multipliers: Record<OvertimeDayType, number>;
   /** Public holidays, ascending. */
   holidays: { date: string; name: string }[];

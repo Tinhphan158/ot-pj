@@ -1,5 +1,5 @@
 import type { OvertimeDayType, OvertimeRules, OvertimeWindow } from '@/shared/api';
-import { monthCycle, parseDateStr } from '@/features/overtime/utils/period';
+import { monthCycle, parseDateStr, timeToMinutes } from '@/features/overtime/utils/period';
 
 /**
  * Used until the rules have loaded — the weekday evening, the strictest
@@ -36,6 +36,26 @@ export function dayTypeOf(date: string, rules: OvertimeRules | undefined): Overt
 export function windowFor(date: string, rules: OvertimeRules | undefined): OvertimeWindow {
   if (!rules) return FALLBACK_WINDOW;
   return dayTypeOf(date, rules) === 'weekday' ? rules.windows.weekday : rules.windows.dayOff;
+}
+
+/**
+ * The hours a new registration starts out with: the evening on a working day,
+ * a full office day on a weekend or public holiday.
+ */
+export function defaultTimesFor(date: string, rules: OvertimeRules | undefined): { startTime: string; endTime: string } {
+  return !date || dayTypeOf(date, rules) === 'weekday'
+    ? { startTime: '17:00', endTime: '21:00' }
+    : { startTime: '08:00', endTime: '17:00' };
+}
+
+/**
+ * Overtime minutes in a same-day range, lunch break left out. Mirrors the
+ * server's `computeOvertimeHours`.
+ */
+export function overtimeMinutes(start: number, end: number, lunchBreak: OvertimeWindow | undefined): number {
+  if (!lunchBreak) return end - start;
+  const lunch = Math.min(end, timeToMinutes(lunchBreak.end)) - Math.max(start, timeToMinutes(lunchBreak.start));
+  return end - start - Math.max(0, lunch);
 }
 
 /**

@@ -48,7 +48,8 @@ Signup/login return `{ accessToken, refreshToken, user }`.
 ### Overtime (`/overtimes`)
 
 - `GET /overtimes/range?from=YYYY-MM-DD&to=YYYY-MM-DD` — all overtime registered in `[from, to)` across everyone (each record includes its owner: `id`, `name`, `email`)
-- `POST /overtimes` — register OT for the current user (`hours` is computed server-side from `startTime`/`endTime`)
+  - Accounts listed in `src/utils/helpers/overtime-visibility.helper.ts` do not see other people's Saturday/Sunday overtime — here, on the dashboard or in realtime events
+- `POST /overtimes` — register OT for the current user (`hours` is computed server-side from `startTime`/`endTime`, minus the 12:00–13:00 lunch break)
 - `PATCH /overtimes/:id` — edit an OT record
 - `DELETE /overtimes/:id` — delete an OT record
 

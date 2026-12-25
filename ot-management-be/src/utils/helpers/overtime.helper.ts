@@ -2,15 +2,26 @@ import { VN_HOLIDAYS } from '../constants/holidays.const';
 import { toDateString } from './date.helper';
 
 /**
- * Duration in hours between two "HH:mm" time strings.
+ * The unpaid lunch break: whatever part of an entry falls inside it does not
+ * count as overtime. Only day-off entries can reach it — a weekday's window
+ * opens in the evening.
+ */
+export const OVERTIME_LUNCH_BREAK: Readonly<OvertimeWindow> = { start: '12:00', end: '13:00' };
+
+/**
+ * Overtime hours between two "HH:mm" time strings, lunch break left out
+ * (08:00–17:00 is 8 hours).
  * Supports overnight ranges (end earlier than start rolls over midnight).
  */
 export function computeOvertimeHours(startTime: string, endTime: string): number {
-  const [sh, sm] = startTime.split(':').map(Number);
-  const [eh, em] = endTime.split(':').map(Number);
-  let minutes = eh * 60 + em - (sh * 60 + sm);
-  if (minutes <= 0) minutes += 24 * 60;
-  return Math.round((minutes / 60) * 100) / 100;
+  const start = toMinutes(startTime);
+  let end = toMinutes(endTime);
+  if (end <= start) end += 24 * 60;
+  const lunch = Math.max(
+    0,
+    Math.min(end, toMinutes(OVERTIME_LUNCH_BREAK.end)) - Math.max(start, toMinutes(OVERTIME_LUNCH_BREAK.start)),
+  );
+  return Math.round(((end - start - lunch) / 60) * 100) / 100;
 }
 
 /** Round an hour total to 2 decimals — float sums drift (8.4 + 2.1 = 10.500000000000002). */
@@ -67,6 +78,7 @@ export function overtimeWindowFor(date: Date): OvertimeWindow {
  * Why the range is not a legal overtime window, or null when it is. Both ends
  * must sit inside the window and the range must move forwards — an overnight
  * range cannot fit, so the rollover the other helpers allow is rejected here.
+ * A range made up of nothing but lunch break is rejected too.
  */
 export function overtimeWindowViolation(startTime: string, endTime: string, window: OvertimeWindow): string | null {
   const start = toMinutes(startTime);
@@ -75,6 +87,9 @@ export function overtimeWindowViolation(startTime: string, endTime: string, wind
   if (end <= start) return 'endTime must be later than startTime';
   if (start < toMinutes(window.start) || end > toMinutes(window.end)) {
     return `Overtime on this day must fall between ${window.start} and ${window.end}`;
+  }
+  if (computeOvertimeHours(startTime, endTime) <= 0) {
+    return `The lunch break (${OVERTIME_LUNCH_BREAK.start}–${OVERTIME_LUNCH_BREAK.end}) does not count as overtime`;
   }
   return null;
 }

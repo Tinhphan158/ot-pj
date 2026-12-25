@@ -3,11 +3,14 @@ import { Prisma } from '@prisma/client';
 import {
   OVERTIME_MONTHLY_LIMIT_HOURS,
   OVERTIME_YEARLY_LIMIT_HOURS,
+  canSeeOvertime,
+  isWeekendOvertimeHiddenFrom,
   roundHours,
   startOfToday,
   toDateString,
 } from '@/utils';
-import { DashboardRepository, OvertimeMemberDayGroup } from './dashboard.repository';
+import type { JwtPayload } from '@/common';
+import { DashboardRepository, OvertimeMemberDayGroup, OvertimeTotals } from './dashboard.repository';
 import { QueryDashboardDto } from './dto';
 import { DashboardDailyPointDto, DashboardMemberStatDto, DashboardResponseDto } from './dashboard.response';
 
@@ -26,22 +29,39 @@ function accumulate(byMember: Map<string, MemberAccumulator>, group: OvertimeMem
 export class DashboardService {
   constructor(private readonly dashboardRepository: DashboardRepository) {}
 
+  /** Totals across all time up to `before`, limited to what the viewer may see. */
+  private async allTimeTotals(viewer: JwtPayload, before: Date): Promise<OvertimeTotals> {
+    const where: Prisma.OvertimeWhereInput = { date: { lt: before } };
+    if (!isWeekendOvertimeHiddenFrom(viewer)) return this.dashboardRepository.sumOvertime(where);
+
+    // The database cannot filter on the weekday through Prisma, so sum the day buckets.
+    const groups = await this.dashboardRepository.groupByMemberAndDay(where);
+    return groups
+      .filter((group) => canSeeOvertime(viewer, group))
+      .reduce((sum, group) => ({ hours: sum.hours + group.hours, entries: sum.entries + group.entries }), {
+        hours: 0,
+        entries: 0,
+      });
+  }
+
   /**
    * Company-wide overtime statistics for [from, to). The caller owns the period
    * maths (week / OT month cycle / year), so the same endpoint serves every tab.
+   * Overtime the viewer may not see is left out of every figure.
    */
-  async getStats(query: QueryDashboardDto): Promise<DashboardResponseDto> {
+  async getStats(viewer: JwtPayload, query: QueryDashboardDto): Promise<DashboardResponseDto> {
     const where: Prisma.OvertimeWhereInput = {
       date: { gte: new Date(query.from), lt: new Date(query.to) },
     };
 
     const today = startOfToday();
 
-    const [totalMembers, allTimeTotals, groups] = await Promise.all([
+    const [totalMembers, allTimeTotals, allGroups] = await Promise.all([
       this.dashboardRepository.countMembers(),
-      this.dashboardRepository.sumOvertime({ date: { lt: today } }),
+      this.allTimeTotals(viewer, today),
       this.dashboardRepository.groupByMemberAndDay(where),
     ]);
+    const groups = allGroups.filter((group) => canSeeOvertime(viewer, group));
 
     const byMember = new Map<string, MemberAccumulator>();
     // The headline figures and the leaderboard count overtime that has actually
