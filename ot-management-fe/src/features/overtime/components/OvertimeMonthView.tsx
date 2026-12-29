@@ -3,7 +3,7 @@
 import { useMemo, useState, type DragEvent, type MouseEvent } from 'react';
 import { Lock, Pencil, Plus, Trash2 } from 'lucide-react';
 import { cn } from '@/shared/utils/cn';
-import { formatHours } from '@/shared/utils/format';
+import { formatHours, weekdayName } from '@/shared/utils/format';
 import type { Overtime } from '@/shared/api';
 import { addDays, isSameDay, monthCycle, toDateStr } from '@/features/overtime/utils/period';
 import { OvertimeUserAvatar } from '@/features/overtime/components/OvertimeUserAvatar';
@@ -194,10 +194,13 @@ export function OvertimeMonthView({
                           : 'text-muted-foreground',
                     )}
                   >
+                    <span className={cn('block text-[10px] leading-4 font-normal', isToday && 'font-semibold text-primary')}>
+                      {weekdayName(day, true)}
+                    </span>
                     <span
                       className={cn(
-                        isToday &&
-                          'inline-flex size-5 items-center justify-center rounded-full bg-primary text-primary-foreground',
+                        'inline-flex size-5 items-center justify-center',
+                        isToday && 'rounded-full bg-primary text-primary-foreground',
                       )}
                     >
                       {day.getDate()}
